@@ -1,0 +1,14 @@
+{
+  "name": "@sam-next/audio",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Pure TypeScript SAM Next speech synthesizer, enhanced audio DSP, and WAV export",
+  "exports": {
+    ".": "./dist/index.js",
+    "./audio": "./dist/audio.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test test/*.test.mjs"
+  }
+}

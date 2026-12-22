@@ -1,0 +1,13 @@
+[package]
+name = "sam-next"
+version = "0.1.0"
+edition = "2021"
+description = "Modern Rust port of SAM (Software Automatic Mouth) with optional Enhanced DSP audio output"
+
+[lib]
+name = "sam_next"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "sam-next"
+path = "src/main.rs"

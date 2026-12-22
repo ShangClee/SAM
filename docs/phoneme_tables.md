@@ -22,7 +22,7 @@ sample = A1·sin(f1·t) + A2·sin(f2·t) + A3·rect(f3·t)
 ```
 
 | Component | What it does |
-|-----------|-------------|
+| ----------- | ------------- |
 | `sin(f1)` + `sin(f2)` | Two sine waves → the first two **formants** (give vowels their character) |
 | `rect(f3)` | A rectangular (square) wave → adds brightness/buzz |
 | `A1, A2, A3` | Amplitudes that fade in/out over time (envelopes) |
@@ -36,7 +36,7 @@ All math is **integer-only** — no floating point. The original C64 version was
 ### Linguistic Tables (`SamTabs.h`)
 
 | Table | Purpose |
-|-------|---------|
+| ------- | --------- |
 | `phonemeLengthTable[]` | Default length (in frames, 1 frame = 10ms) for each phoneme when unstressed |
 | `phonemeStressedLengthTable[]` | Length used when a phoneme carries stress (stress = 1–8) |
 | `signInputTable1[]` & `signInputTable2[]` | Two-character ASCII codes that map to a phoneme index (e.g., `'I','Y'` → IY) |
@@ -46,7 +46,7 @@ All math is **integer-only** — no floating point. The original C64 version was
 ### Acoustic Tables (`RenderTabs.h`)
 
 | Table | Purpose |
-|-------|---------|
+| ------- | --------- |
 | `freq1data[]` | Formant 1 frequency for each phoneme |
 | `freq2data[]` | Formant 2 frequency for each phoneme |
 | `freq3data[]` | Formant 3 frequency for each phoneme |
@@ -102,7 +102,7 @@ flags[32] = 0x40 = 01000000
 ### IY (index 5) — vowel "ee" as in "f**ee**t"
 
 | Table | Value | Meaning |
-|-------|-------|--------|
+| ------- | ------- | -------- |
 | `signInputTable1[5]` | `'I'` | First char of name |
 | `signInputTable2[5]` | `'Y'` | Second char → name = "IY" |
 | `flags[5]` | `0xA4` = `10100100` | Vowel, voiced, no special |
@@ -119,7 +119,7 @@ flags[32] = 0x40 = 01000000
 ### S\* (index 32) — unvoiced "s" as in "**s**un"
 
 | Table | Value | Meaning |
-|-------|-------|--------|
+| ------- | ------- | -------- |
 | `signInputTable1[32]` | `'S'` | First char |
 | `signInputTable2[32]` | `'*'` | Second char → name = "S*" |
 | `flags[32]` | `0x40` = `01000000` | **Unvoiced**, no vowel flag |
@@ -136,7 +136,7 @@ flags[32] = 0x40 = 01000000
 ### AY (index 49) — diphthong "eye" as in "h**igh**"
 
 | Table | Value | Meaning |
-|-------|-------|--------|
+| ------- | ------- | -------- |
 | `signInputTable1[49]` | `'A'` | First char |
 | `signInputTable2[49]` | `'Y'` | Second char → name = "AY" |
 | `flags[49]` | `0xB4` = `10110100` | Vowel + diphthong flag |
@@ -157,7 +157,7 @@ flags[32] = 0x40 = 01000000
 The `flags[]` table classifies each phoneme, which changes how it's rendered:
 
 | Type | Examples | Rendering Rule |
-|------|----------|----------------|
+| ------ | ---------- | ---------------- |
 | **Vowels** | IY, AH, AE | Full 3-oscillator mix, pitch-tracked |
 | **Voiced consonants** | B, D, G, Z, V | Same mix, shorter duration |
 | **Unvoiced fricatives** | S, SH, F, TH | **Noise table** (random values) instead of periodic waves |
@@ -170,7 +170,7 @@ The `flags[]` table classifies each phoneme, which changes how it's rendered:
 The tables cover indices 0–80. Here is the complete list:
 
 | Index | Name | Type | Length | Stressed | f1 | f2 | f3 | A1 | A2 | A3 |
-|-------|------|------|--------|----------|----|----|----|----|----|-----|
+| ------- | ------ | ------ | -------- | ---------- | ---- | ---- | ---- | ---- | ---- | ----- |
 | 0 | `*` | Pause/punctuation | — | — | — | — | — | — | — | — |
 | 1 | `.*` | Pause/punctuation | — | — | — | — | — | — | — | — |
 | 2 | `?*` | Pause/punctuation | — | — | — | — | — | — | — | — |
@@ -271,7 +271,7 @@ Text → Phonemes → Frames → Samples
 ### Blend Tables (`RenderTabs.h`)
 
 | Table | Purpose |
-|-------|---------|
+| ------- | --------- |
 | `blendRank[]` | Used to decide which phoneme's blend lengths. The candidate with the lower score is selected |
 | `outBlendLength[]` | Number of frames at the end of a phoneme devoted to interpolating to next phoneme's final value |
 | `inBlendLength[]` | Number of frames at beginning of a phoneme devoted to interpolating to phoneme's final value |
@@ -279,7 +279,7 @@ Text → Phonemes → Frames → Samples
 ### Amplitude & Frequency Modification
 
 | Table | Purpose |
-|-------|---------|
+| ------- | --------- |
 | `amplitudeRescale[]` | Rescales amplitude values for output |
 | `tab47492[]` | Pitch modification table |
 | `tab48426[]` | Additional timing data |
@@ -313,3 +313,28 @@ That's why SAM is so tiny (39KB) and can run on embedded devices.
 ---
 
 *Generated from SAM source code analysis — `src/SamTabs.h`, `src/RenderTabs.h`, `src/render.c`, `src/sam.c`*
+
+## SAM Phoneme Inventory & Coverage Analysis
+
+**SAM covers ~40 of the ~170 IPA symbols** — specifically English-language phonemes:
+
+| Category | SAM count | IPA has |
+| --- | --- | --- |
+| Vowels | 13 (IY, IH, EH, AE, AA, AH, AO, UH, AX, IX, ER, UX, OH) | 28 (English misses many like ʏ, ø, œ, ɐ, ɶ, ɤ, ɜ, ɵ, ɘ, etc.) |
+| Diphthongs | 6 (EY, AY, OY, AW, OW, UW) | ~8 in English (OK, roughly covered) |
+| Voiced consonants | ~14 (R*, L*, W*, Y*, M*, N*, NX, B*, D*, G*, Z*, ZH, V*, DH, J*, WH) | Missing: ʙ, ɱ, ɳ, ɲ, ɢ, ɣ, ɽ, ʑ, etc. |
+| Unvoiced consonants | ~8 (S*, SH, F*, TH, /H, CH, P*, T*, K*) | Missing: ɸ, θ, ç, ɕ, ɬ, ʂ, etc. |
+| Stops | ~5 + variants (B*, D*, G*, P*, T*, K*, GX, KX) | Missing: ɓ, ɗ, ɠ, ʄ, ʘ, ǀ, etc. |
+| Special | 3 (UL, UM, UN — syllabic liquids) + Q* (glottal) | Missing: ejectives, implosives, clicks |
+
+**What SAM completely lacks:**
+
+- Non-English vowels: French /y/, German /ø/, Japanese /ɯ/, etc.
+- Clicks (Southern African languages): /!, /ǀ, /ǂ, /ǁ
+- Implosives: /ɓ, /ɗ, /ʄ, /ɠ
+- Ejectives: /pʼ, /tʼ, /kʼ
+- Many nasal and lateral consonants: /ɱ, /ɲ, /ɳ, /ɬ, /ɮ
+- Tone marks, suprasegmentals, co-articulation modifiers
+- Vowel length is baked in (long vowels like /iː/ are separate phonemes, not /i/ + length mark)
+
+So SAM is specifically designed for **English text-to-speech** — about 30% of the IPA is covered. The 81 entries include punctuation slots (5), unused variants (~20), and 3 special syllabic consonants, leaving roughly 53 actual speech phonemes.

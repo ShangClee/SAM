@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>한국어 SAM — 세종대의 음성학 5단계 역대칭 시뮬레이터</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <h1>한국어 SAM · 세종대의 음성학 5단계 역대칭 시뮬레이터</h1>
+        <p class="subtitle">한태동 『세종대의 음성학』 표 25 (CV–V–VC 역대칭) · 7대 자음군 ↔ 속모음 기반 순수 DSP 음성합성기</p>
+      </div>
+      <div class="badge-group">
+        <span class="badge badge-ok">100% Pure DSP · Non-Neural</span>
+        <span class="badge badge-sejong">10 ms 미세 전이 · 그림 82</span>
+      </div>
+    </div>
+    <div class="preset-bar" aria-label="음성 프리셋">
+      <span class="preset-bar-label">음성 프리셋</span>
+      <div id="voice-presets" class="chip-row"></div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Input & Phonology Card -->
+    <section class="card span-2" aria-labelledby="sec-input-title">
+      <div class="card-head">
+        <h2 id="sec-input-title">1. 한국어 입력 및 음운변동 분석</h2>
+        <div id="example-chips" class="chip-row" aria-label="예시 문장"></div>
+      </div>
+
+      <form id="synth-form" class="input-form" novalidate>
+        <div class="field-group">
+          <label for="ko-input" class="sr-only">합성할 한국어 텍스트</label>
+          <textarea
+            id="ko-input"
+            rows="2"
+            autocomplete="off"
+            placeholder="합성할 한글 또는 중세국어 자모(ㅿㅏ, ㅎㆍ 등)를 입력하세요"
+          >밥 닫 각 맘 난 강 랄</textarea>
+          <p class="hint">
+            <kbd>Enter</kbd> 또는 <kbd>Cmd/Ctrl</kbd>+<kbd>Enter</kbd>로 즉시 합성·재생 (<kbd>Shift</kbd>+<kbd>Enter</kbd> 줄바꿈, 한글 IME 조합 안전).
+          </p>
+        </div>
+
+        <div class="action-row">
+          <button type="submit" id="play-btn" class="btn btn-primary">▶ 합성 &amp; 재생</button>
+          <button type="button" id="stop-btn" class="btn btn-secondary" disabled>■ 정지</button>
+          <button type="button" id="ab-btn" class="btn btn-accent">⇄ A/B 대조 (한태동 → SAM)</button>
+          <button type="button" id="scale-7-btn" class="btn btn-secondary">♪ 7음계 순수 역대위 청취</button>
+          <button type="button" id="unsolved-ab-btn" class="btn btn-accent">⇄ 未解明(ㅿ·ㄹ) A/B 대조</button>
+          <button type="button" id="dl-wav-btn" class="btn btn-secondary" disabled>⬇ WAV 다운로드</button>
+          <span id="status-msg" class="status-msg" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+
+      <div class="analysis-grid">
+        <div class="analysis-box">
+          <div class="surface-head">
+            <span id="surface-mode-label" class="mini-label">표면 발음 (음운변동 적용 결과)</span>
+            <div class="surface-head-actions">
+              <label for="tg-phonology-top" class="phon-toggle" title="표준 발음법 음운변동 ON/OFF">
+                <input type="checkbox" id="tg-phonology-top" checked>
+                <span id="phon-toggle-state">ON</span>
+              </label>
+              <button type="button" id="phonology-ab-btn" class="btn btn-sm btn-accent" title="음운변동 OFF(문자 그대로) → ON(표준 발음) 연속 비교 재생">⇄ 문자 ↔ 음운변동 비교</button>
+            </div>
+          </div>
+          <div id="surface-text" class="surface-text">—</div>
+        </div>
+        <div class="analysis-box">
+          <span class="mini-label">음절 분해 (클릭하여 5단계 도식에 포커스)</span>
+          <div id="syllable-chips" class="syllable-chips"></div>
+        </div>
+      </div>
+
+      <details id="phonology-details" class="sub-details">
+        <summary>음운변동 적용 로그 (<span id="phonology-count">0</span>건)</summary>
+        <ul id="phonology-log" class="phonology-log"></ul>
+      </details>
+    </section>
+
+    <!-- Controls Card -->
+    <section class="card" aria-labelledby="sec-ctrl-title">
+      <h2 id="sec-ctrl-title">2. 합성 엔진 및 역대칭 파라미터</h2>
+
+      <fieldset class="radio-group">
+        <legend>합성 엔진 (Zero Neural)</legend>
+        <div class="radio-cards">
+          <label for="eng-klatt" class="radio-card">
+            <input type="radio" id="eng-klatt" name="engine" value="klatt" checked>
+            <span><strong>Klatt 44.1 kHz</strong><small>16-bit Rosenberg · F1–F5 바이쿼드</small></span>
+          </label>
+          <label for="eng-sam82" class="radio-card">
+            <input type="radio" id="eng-sam82" name="engine" value="sam82">
+            <span><strong>SAM-82 레트로</strong><small>22.05 kHz 8-bit · 피치 동기 사인파</small></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="radio-group">
+        <legend>이론 모델 (속모음 vs 로커스)</legend>
+        <div class="radio-cards radio-cards-3">
+          <label for="th-han" class="radio-card">
+            <input type="radio" id="th-han" name="theory" value="han-sejong" checked>
+            <span><strong>한태동 속모음</strong><small>폐쇄 물리 + 속모음 F2</small></span>
+          </label>
+          <label for="th-900" class="radio-card">
+            <input type="radio" id="th-900" name="theory" value="han-pure-900">
+            <span><strong>900 Hz 순수</strong><small>그림 82 역대위 직결</small></span>
+          </label>
+          <label for="th-sam" class="radio-card">
+            <input type="radio" id="th-sam" name="theory" value="sam-locus">
+            <span><strong>SAM 로커스</strong><small>1982 F1=164 Hz 기준</small></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="sliders">
+        <div class="slider-row">
+          <label for="sl-frame">프레임 단위</label>
+          <input type="range" id="sl-frame" min="6" max="18" step="1" value="10">
+          <output id="out-frame" for="sl-frame">10 ms</output>
+        </div>
+        <div class="slider-row">
+          <label for="sl-f0">기본 피치 F0</label>
+          <input type="range" id="sl-f0" min="75" max="260" step="1" value="125">
+          <output id="out-f0" for="sl-f0">125 Hz</output>
+        </div>
+        <div class="slider-row">
+          <label for="sl-cv">CV 전이 (초성2)</label>
+          <input type="range" id="sl-cv" min="10" max="80" step="5" value="40">
+          <output id="out-cv" for="sl-cv">40 ms</output>
+        </div>
+        <div class="slider-row">
+          <label for="sl-vc">VC 전이 (종성1)</label>
+          <input type="range" id="sl-vc" min="10" max="80" step="5" value="40">
+          <output id="out-vc" for="sl-vc">40 ms</output>
+        </div>
+        <div class="slider-row">
+          <label for="sl-weight">속모음 반영 강도</label>
+          <input type="range" id="sl-weight" min="0" max="100" step="5" value="100">
+          <output id="out-weight" for="sl-weight">100%</output>
+        </div>
+        <div class="slider-row">
+          <label for="sl-mouth">Mouth (F1 배율)</label>
+          <input type="range" id="sl-mouth" min="64" max="192" step="2" value="128">
+          <output id="out-mouth" for="sl-mouth">128</output>
+        </div>
+        <div class="slider-row">
+          <label for="sl-throat">Throat (F2/F3)</label>
+          <input type="range" id="sl-throat" min="64" max="192" step="2" value="128">
+          <output id="out-throat" for="sl-throat">128</output>
+        </div>
+      </div>
+
+      <div class="toggle-grid">
+        <label for="tg-phonology" class="check-label">
+          <input type="checkbox" id="tg-phonology" checked>
+          <span>표준 발음법 음운변동</span>
+        </label>
+        <label for="tg-sym" class="check-label">
+          <input type="checkbox" id="tg-sym" checked>
+          <span>CV = VC 역대칭 고정</span>
+        </label>
+        <label for="tg-zero" class="check-label">
+          <input type="checkbox" id="tg-zero">
+          <span>초성 ㅇ 속모음 글라이드</span>
+        </label>
+        <label for="tg-sing" class="check-label">
+          <input type="checkbox" id="tg-sing">
+          <span>노래 모드 (평탄 피치)</span>
+        </label>
+      </div>
+
+      <dl class="metrics-strip">
+        <div><dt>길이</dt><dd id="m-dur">—</dd></div>
+        <div><dt>프레임</dt><dd id="m-frames">—</dd></div>
+        <div><dt>샘플률</dt><dd id="m-rate">—</dd></div>
+        <div><dt>Peak</dt><dd id="m-peak">—</dd></div>
+        <div><dt>DC</dt><dd id="m-dc">—</dd></div>
+      </dl>
+    </section>
+
+    <!-- Real Voice Comparison Card (Mic Recording & Audio File Upload) -->
+    <section class="card span-2 real-card" aria-labelledby="sec-real-title">
+      <div class="card-head">
+        <div>
+          <h2 id="sec-real-title">2.5 실제 음성 비교 (마이크 녹음 · 오디오 파일 업로드 · 순수 DSP LPC)</h2>
+          <span class="hint">브라우저 내부 YIN F0 · Levinson-Durbin LPC · DTW 시간 정렬 — 서버 전송 없음</span>
+        </div>
+        <span id="real-badge" class="badge">실제 음성 없음</span>
+      </div>
+
+      <div class="real-action-row">
+        <button type="button" id="rec-btn" class="btn btn-primary">🎙️ 마이크 녹음</button>
+        <div class="rec-meter-wrap" aria-label="마이크 입력 레벨">
+          <progress id="rec-level" max="100" value="0">0%</progress>
+          <span id="rec-timer" class="rec-timer">0.0s</span>
+        </div>
+        <label class="btn btn-secondary file-btn" for="real-file-input">
+          📁 오디오 파일 업로드
+          <input type="file" id="real-file-input" accept="audio/*" hidden>
+        </label>
+        <button type="button" id="play-real-btn" class="btn btn-secondary" disabled>▶ 실제 음성 재생</button>
+        <button type="button" id="play-3way-btn" class="btn btn-accent" disabled>⇄ 3단 비교 (실제 → 한태동 → SAM)</button>
+        <button type="button" id="dl-real-wav-btn" class="btn btn-secondary" disabled>⬇ WAVE 다운로드</button>
+        <button type="button" id="clear-real-btn" class="btn btn-secondary" disabled>✕ 지우기</button>
+        <span id="real-status" class="status-msg" role="status" aria-live="polite"></span>
+      </div>
+
+      <div class="real-controls">
+        <label for="sel-speaker" class="rc-field">화자 LPC 프로필
+          <select id="sel-speaker">
+            <option value="male" selected>성인 남성 (12차, 10 kHz)</option>
+            <option value="female">성인 여성 (10차, 11 kHz)</option>
+            <option value="child">아동 / 고음 (8차, 12 kHz)</option>
+          </select>
+        </label>
+        <label for="sel-align" class="rc-field">시간 정렬 방식
+          <select id="sel-align">
+            <option value="dtw" selected>DTW 자동 정렬 (문장·다음절 권장)</option>
+            <option value="linear">선형 정렬 (단음절·대칭 CVC)</option>
+          </select>
+        </label>
+        <div class="rc-slider">
+          <label for="sl-real-offset">시간 오프셋</label>
+          <input type="range" id="sl-real-offset" min="-120" max="120" step="5" value="0">
+          <output id="out-real-offset" for="sl-real-offset">0 ms</output>
+        </div>
+        <label for="tg-real-trim" class="check-label">
+          <input type="checkbox" id="tg-real-trim" checked>
+          <span>앞뒤 무음 자동 절단</span>
+        </label>
+        <label for="tg-real-overlay" class="check-label">
+          <input type="checkbox" id="tg-real-overlay" checked>
+          <span>3번·5번 차트에 실제 LPC 겹쳐보기</span>
+        </label>
+      </div>
+
+      <dl id="real-metrics" class="metrics-strip real-metrics" hidden>
+        <div><dt>한태동 F2 RMSE</dt><dd id="rm-han-f2">—</dd></div>
+        <div><dt>SAM F2 RMSE</dt><dd id="rm-sam-f2">—</dd></div>
+        <div><dt>더 가까운 모델</dt><dd id="rm-closer">—</dd></div>
+        <div><dt>CV·VC 전이 F2 (한/SAM)</dt><dd id="rm-cv">—</dd></div>
+        <div><dt>실제 발화 역대칭성</dt><dd id="rm-sym">—</dd></div>
+      </dl>
+
+      <details id="locus-eq-details" class="sub-details locus-eq-details">
+        <summary>📐 Locus Equation 자동 회귀 실험 (Sussman et al. 1991 · 실측 점 기록: <span id="locus-pt-count">0</span>개)</summary>
+        <div class="locus-eq-bar">
+          <button type="button" id="add-locus-pt-btn" class="btn btn-sm btn-accent" disabled>+ 현재 실측 CV 점 기록</button>
+          <button type="button" id="clear-locus-pts-btn" class="btn btn-sm btn-secondary" disabled>목록 초기화</button>
+          <span id="locus-eq-summary" class="locus-eq-summary">동일 자음의 여러 모음(예: 바·버·보·부·비)을 각각 녹음하고 2개 이상 기록하면 회귀식과 외삽 로커스 교차점을 자동 계산합니다.</span>
+        </div>
+        <div tabindex="0" role="region" aria-label="기록된 Locus Equation 측정 점" class="table-wrapper" style="margin-top:8px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">음절</th>
+                <th scope="col">초성</th>
+                <th scope="col">모음</th>
+                <th scope="col">실측 F2_onset (Hz)</th>
+                <th scope="col">실측 F2_vowel (Hz)</th>
+              </tr>
+            </thead>
+            <tbody id="locus-pts-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- Visualization 1: 5-Stage Inverted Symmetry Diagram -->
+    <section class="card" aria-labelledby="sec-sym-title">
+      <div class="card-head">
+        <h2 id="sec-sym-title">3. 5단계 역대칭 구조 (원저 표 25 실시간)</h2>
+        <span id="active-syl-badge" class="badge badge-sejong">선택 음절: —</span>
+      </div>
+
+      <div class="sym-track" id="sym-track" role="region" aria-label="초성-중성-종성 5단계 역대칭 도식">
+        <div class="sym-block sym-edge" data-stage="onset1">
+          <span class="sym-stage-name">초성 제1부</span>
+          <strong class="sym-jamo" data-field="jamo">—</strong>
+          <small class="sym-meta" data-field="meta">발성 부위 · 청탁 4계</small>
+          <span class="sym-freq" data-field="freq">—</span>
+          <span class="sym-real" data-field="real" hidden></span>
+        </div>
+        <div class="sym-block sym-trans" data-stage="onset2">
+          <span class="sym-stage-name">초성 제2부 (CV 발산)</span>
+          <strong class="sym-jamo" data-field="jamo">—</strong>
+          <small class="sym-meta" data-field="meta">속모음 · 유사모음</small>
+          <span class="sym-freq" data-field="freq">—</span>
+          <span class="sym-real" data-field="real" hidden></span>
+        </div>
+        <div class="sym-block sym-core" data-stage="nucleus">
+          <span class="sym-stage-name">중성 모음핵 (대칭축)</span>
+          <strong class="sym-jamo" data-field="jamo">—</strong>
+          <small class="sym-meta" data-field="meta">성대 진동 · 포먼트 공명</small>
+          <span class="sym-freq" data-field="freq">—</span>
+          <span class="sym-real" data-field="real" hidden></span>
+        </div>
+        <div class="sym-block sym-trans" data-stage="coda1">
+          <span class="sym-stage-name">종성 제1부 (VC 수렴)</span>
+          <strong class="sym-jamo" data-field="jamo">—</strong>
+          <small class="sym-meta" data-field="meta">공동모음 (Inherent Glide)</small>
+          <span class="sym-freq" data-field="freq">—</span>
+          <span class="sym-real" data-field="real" hidden></span>
+        </div>
+        <div class="sym-block sym-edge" data-stage="coda2">
+          <span class="sym-stage-name">종성 제2부</span>
+          <strong class="sym-jamo" data-field="jamo">—</strong>
+          <small class="sym-meta" data-field="meta">폐쇄 · 청탁 4계 마감</small>
+          <span class="sym-freq" data-field="freq">—</span>
+          <span class="sym-real" data-field="real" hidden></span>
+        </div>
+      </div>
+      <div class="sym-axis-caption">▲ 중성(V)을 중심으로 좌(CV 발산) ↔ 우(VC 수렴) 거울 역대칭 (Inverted Symmetry) ▼</div>
+
+      <div class="sam-mirror-note" id="sym-compare-note">
+        음절을 합성하거나 재생하면 현재 활성 프레임의 <code>F1, F2, F3</code>와 <code>SAM Byte</code>가 실시간 하이라이트됩니다.
+      </div>
+
+      <div class="traj-controls">
+        <label for="tg-overlay-sam" class="check-label">
+          <input type="checkbox" id="tg-overlay-sam" checked>
+          <span>SAM-1982 로커스 점선 비교 겹쳐보기</span>
+        </label>
+      </div>
+
+      <div class="canvas-box">
+        <canvas id="formant-canvas" width="760" height="230" aria-label="10ms 단위 F1 F2 F3 포먼트 전이 궤적"></canvas>
+      </div>
+    </section>
+
+    <!-- Visualization 3: Waveform + Wideband Sonagram -->
+    <section class="card span-2" aria-labelledby="sec-spec-title">
+      <div class="card-head">
+        <div>
+          <h2 id="sec-spec-title">4. 파형 및 광대역 소나그램 (자체 Radix-2 FFT · Kay Type B/65 스타일)</h2>
+          <span class="hint">0 – 5,000 Hz · 프리엠퍼시스 0.85 적용</span>
+        </div>
+        <div class="help-pills" role="group" aria-label="파형 및 소나그램 도움말 풍선">
+          <button type="button" class="help-pill" popovertarget="tip-spec-overview" popovertargetaction="show" aria-expanded="false" aria-controls="tip-spec-overview">
+            <span class="help-dot" aria-hidden="true">?</span> 소나그램 보는 법
+          </button>
+          <div id="tip-spec-overview" popover="auto" role="tooltip" class="help-balloon">
+            <strong>광대역 소나그램 읽는 법</strong>
+            <ul>
+              <li><strong>가로축 (시간):</strong> 왼쪽 → 오른쪽으로 소리가 진행합니다 (위 파형과 같은 시간축).</li>
+              <li><strong>세로축 (주파수):</strong> 아래 0 Hz(저음) → 위 5,000 Hz(고음) 대역입니다.</li>
+              <li><strong>진하기 (에너지 dB):</strong> <em>라이트 모드</em>는 검은 잉크일수록, <em>다크 모드</em>는 밝은 노랑일수록 에너지가 강합니다.</li>
+              <li><strong>상하 연동:</strong> 위 파형에서 크기가 큰 구간(모음)이 아래 소나그램에서 진한 가로 띠(포먼트)로 나타납니다.</li>
+            </ul>
+          </div>
+
+          <button type="button" class="help-pill" popovertarget="tip-waveform" popovertargetaction="show" aria-expanded="false" aria-controls="tip-waveform">
+            <span class="help-dot" aria-hidden="true">?</span> 파형
+          </button>
+          <div id="tip-waveform" popover="auto" role="tooltip" class="help-balloon">
+            <strong>위쪽 파형(시간-진폭)에서 보이는 것</strong>
+            <ul>
+              <li><strong>볼록한 방추형 덩어리:</strong> 성대가 울리는 <em>중성(모음)</em>과 유성음 구간입니다.</li>
+              <li><strong>평평한 무음 선:</strong> 파열음(<code>ㅂ·ㄷ·ㄱ</code>)의 입술/혀 폐쇄 구간 또는 음절 사이 휴지입니다.</li>
+              <li><strong>날카로운 세로 바늘:</strong> 폐쇄가 풀리며 공기가 터지는 <em>버스트(파열음)</em>와 마찰(<code>ㅅ·ㅈ</code>) 시작점입니다.</li>
+              <li><strong>갑자기 뚝 끊기는 끝:</strong> 한국어 종성 <em>불파 폐쇄음</em>(<code>밥·닫·각</code>)의 특징입니다.</li>
+            </ul>
+          </div>
+
+          <button type="button" class="help-pill" popovertarget="tip-formants" popovertargetaction="show" aria-expanded="false" aria-controls="tip-formants">
+            <span class="help-dot" aria-hidden="true">?</span> 포먼트 띠 · 역대칭
+          </button>
+          <div id="tip-formants" popover="auto" role="tooltip" class="help-balloon">
+            <strong>포먼트 띠와 시간축 역대칭</strong>
+            <ul>
+              <li><strong>진한 가로 띠(F1·F2·F3):</strong> 아래부터 제1포먼트(턱 벌림), 제2포먼트(혀 앞뒤·원순), 제3포먼트 공명 대역입니다.</li>
+              <li><strong>좌우 대칭으로 휘는 꼬리 (U자/깔때기):</strong> 왼쪽(<code>초성 제2부 속모음 → 모음</code>)과 오른쪽(<code>모음 → 종성 제1부 공동모음</code>)이 거울처럼 마주 보는 <em>역대칭 전이</em>입니다.</li>
+              <li><strong>촘촘한 세로 줄무늬:</strong> 성대가 한 번 열렸다 닫힐 때 생기는 피치(<code>F0</code>) 맥동입니다.</li>
+            </ul>
+          </div>
+
+          <button type="button" class="help-pill" popovertarget="tip-consonants" popovertargetaction="show" aria-expanded="false" aria-controls="tip-consonants">
+            <span class="help-dot" aria-hidden="true">?</span> 버스트 · 비음
+          </button>
+          <div id="tip-consonants" popover="auto" role="tooltip" class="help-balloon">
+            <strong>자음 종류별로 보이는 무늬</strong>
+            <ul>
+              <li><strong>세로 파열 막대(버스트):</strong> <code>ㅂ</code>은 저주파(~900 Hz), <code>ㄱ</code>은 중주파(~1,800–2,700 Hz), <code>ㄷ·ㅅ</code>은 고주파(3,500–5,000 Hz)가 진합니다.</li>
+              <li><strong>비음(<code>ㅁ·ㄴ·ㅇ</code>):</strong> 맨 아래 <strong>~270 Hz</strong>가 부드럽게 이어지고(비강 머머), 중간 주파수가 하얗게 비는 <em>반공진 공백</em>이 보입니다.</li>
+              <li><strong>유음(<code>ㄹ</code>):</strong> 초성은 10 ms 짧은 틈(탄설음), 종성은 2,150 Hz 부근이 살짝 옅어지는 설측 노치가 특징입니다.</li>
+              <li><strong>반치음(<code>ㅿ</code>):</strong> 저주파 유성 띠와 고주파(3–5 kHz) 마찰 띠가 동시에 보입니다.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="spec-stage" id="spec-stage">
+        <div class="canvas-box">
+          <canvas id="waveform-canvas" width="1200" height="86" aria-label="합성 음성 파형"></canvas>
+        </div>
+        <div class="canvas-box">
+          <canvas id="spectrogram-canvas" width="1200" height="230" aria-label="광대역 FFT 소나그램"></canvas>
+        </div>
+        <div id="real-spec-wrap" class="real-spec-wrap" hidden>
+          <div class="real-spec-bar">
+            <strong>실제 음성 파형 및 광대역 소나그램</strong>
+            <span id="real-spec-meta" class="hint">동일 FFT 조건 (0 – 5,000 Hz) · 보라 점선은 동기화 비교 커서</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="real-waveform-canvas" width="1200" height="76" aria-label="실제 음성 파형"></canvas>
+          </div>
+          <div class="canvas-box">
+            <canvas id="real-spectrogram-canvas" width="1200" height="210" aria-label="실제 음성 광대역 FFT 소나그램"></canvas>
+          </div>
+        </div>
+        <div id="spec-hover-balloon" class="hover-balloon" hidden role="status" aria-live="polite"></div>
+      </div>
+      <p class="hint spec-hint">💡 파형이나 소나그램 위에 마우스를 올리거나 터치하면 그 위치에 무엇이 보이는지 실시간 도움말 풍선이 표시됩니다.</p>
+    </section>
+
+    <!-- Visualization 4: F1-F2 Plane & Editable 7-Group Table -->
+    <section class="card" aria-labelledby="sec-plane-title">
+      <div class="card-head">
+        <h2 id="sec-plane-title">5. 7대 자음군 ↔ 속모음 F1–F2 평면</h2>
+        <span class="hint">주황=한태동 그림 82 · 파랑=SAM 1982</span>
+      </div>
+      <div class="canvas-box">
+        <canvas id="plane-canvas" width="640" height="360" aria-label="F1-F2 속모음 및 로커스 좌표 평면"></canvas>
+      </div>
+      <p class="legend-inline">
+        <span><i class="dot dot-sejong"></i>한태동 7음계 (* 원저 未解明)</span>
+        <span><i class="dot dot-sam"></i>SAM 1982 로커스</span>
+        <span><i class="dot dot-ok"></i>현재 음절 CV→V→VC 궤적</span>
+        <span><i class="dot dot-real"></i>실제 음성 LPC 궤적</span>
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="sec-table-title">
+      <div class="card-head">
+        <h2 id="sec-table-title">6. 7대 자음군 속모음 편집표</h2>
+        <button type="button" id="reset-groups-btn" class="btn btn-secondary btn-sm">원저 좌표 초기화</button>
+      </div>
+      <div tabindex="0" role="region" aria-labelledby="cap-groups" class="table-wrapper">
+        <table class="data-table">
+          <caption id="cap-groups">자음군별 F1/F2 (Hz) 직접 조정 및 SAM Byte(<code>round(Hz/27.34)</code>) 실시간 환산</caption>
+          <thead>
+            <tr>
+              <th scope="col">자음군</th>
+              <th scope="col">속모음</th>
+              <th scope="col">F1 (Hz)</th>
+              <th scope="col">F2 (Hz)</th>
+              <th scope="col">SAM Byte</th>
+              <th scope="col">청취</th>
+            </tr>
+          </thead>
+          <tbody id="group-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7x7 Interactive Matrix Pad -->
+    <section class="card span-2" aria-labelledby="sec-matrix-title">
+      <div class="card-head">
+        <h2 id="sec-matrix-title">7. 인터랙티브 7×7 자음군 × 기본모음 발성 패드</h2>
+        <div class="matrix-controls">
+          <label for="sel-pad-mode">형태:
+            <select id="sel-pad-mode">
+              <option value="cvc" selected>대칭 CVC (밥·닫·각…)</option>
+              <option value="cv">CV (바·다·가…)</option>
+            </select>
+          </label>
+          <label for="sel-pad-phon">청탁 4계:
+            <select id="sel-pad-phon">
+              <option value="jeoncheong" selected>전청 (예사: ㅂ·ㄷ·ㄱ·ㅅ·ㅎ)</option>
+              <option value="chacheong">차청 (거센: ㅍ·ㅌ·ㅋ·ㅊ·ㅎ)</option>
+              <option value="jeontak">전탁 (된: ㅃ·ㄸ·ㄲ·ㅆ·ㆅ)</option>
+              <option value="bulcheongbultak">불청불탁 (울림: ㅁ·ㄴ·ㆁ·ㄹ·ㅿ·ㅇ)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div tabindex="0" role="region" aria-labelledby="cap-matrix" class="table-wrapper">
+        <table class="matrix-table">
+          <caption id="cap-matrix">칸을 클릭하면 해당 음절의 5단계 역대칭 음성을 즉시 합성·재생합니다.</caption>
+          <thead id="matrix-head"></thead>
+          <tbody id="matrix-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Frame Inspector Table -->
+    <section class="card span-2" aria-labelledby="sec-frames-title">
+      <details id="frames-details">
+        <summary><h2 id="sec-frames-title" class="inline-h2">8. 10 ms 프레임 타임라인 인스펙터 (<span id="frame-count">0</span> frames)</h2></summary>
+        <div tabindex="0" role="region" aria-labelledby="cap-frames" class="table-wrapper frame-table-wrap">
+          <table class="data-table frame-table">
+            <caption id="cap-frames">전체 합성 프레임 상세 파라미터</caption>
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">ms</th>
+                <th scope="col">음절</th>
+                <th scope="col">단계</th>
+                <th scope="col">자모</th>
+                <th scope="col">자음군</th>
+                <th scope="col">속모음</th>
+                <th scope="col">F0</th>
+                <th scope="col">F1</th>
+                <th scope="col">F2</th>
+                <th scope="col">F3</th>
+                <th scope="col">SAM(1,2,3)</th>
+                <th scope="col">AV/AH/AF</th>
+              </tr>
+            </thead>
+            <tbody id="frame-table-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="foot">
+    한국어 SAM (<code>ko-sam</code>) · 참고: <code>Han-SJD/locusXMX.html</code> · 한태동 『세종대의 음성학』 (표 25·26, 그림 82) · SAM (1982)
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

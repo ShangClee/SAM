@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>SAM Next — Software Automatic Mouth</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <h1>SAM Next</h1>
+      <p class="subtitle">Software Automatic Mouth &middot; Pure TypeScript engine with Original &amp; Enhanced synthesis</p>
+    </header>
+
+    <form id="sam-form" novalidate>
+      <div class="field-group">
+        <div class="label-row">
+          <label for="sam-input">Input text or phoneme codes</label>
+          <button type="button" id="edit-phonemes-btn" class="btn-link" disabled>
+            Edit Phonemes
+          </button>
+        </div>
+        <textarea
+          id="sam-input"
+          rows="3"
+          autocomplete="off"
+          placeholder="Type English text (e.g. Hello world! It is 1982.) or phoneme codes like /HEY2"
+        >Hello world! I am SAM, running in 1982 and 2026.</textarea>
+        <p class="hint">Press <kbd>Enter</kbd> or <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>Enter</kbd> to speak (<kbd>Shift</kbd>+<kbd>Enter</kbd> for newline).</p>
+      </div>
+
+      <div id="sam-only-toggles" class="inline-toggles">
+        <label for="phonetic-toggle" class="check-label">
+          <input type="checkbox" id="phonetic-toggle" autocomplete="off">
+          <span>Phonetic mode (raw SAM codes)</span>
+        </label>
+        <label for="sing-toggle" class="check-label">
+          <input type="checkbox" id="sing-toggle" autocomplete="off">
+          <span>Sing mode (flat pitch contour)</span>
+        </label>
+      </div>
+
+      <fieldset class="mode-fieldset">
+        <legend>Audio Mode</legend>
+        <div class="radio-grid">
+          <label for="mode-original" class="radio-card">
+            <input type="radio" id="mode-original" name="audio-mode" value="original">
+            <span class="radio-content">
+              <strong>Original (1982)</strong>
+              <small>Exact 8-bit 22,050 Hz PCM</small>
+            </span>
+          </label>
+          <label for="mode-dsp" class="radio-card">
+            <input type="radio" id="mode-dsp" name="audio-mode" value="enhanced-dsp">
+            <span class="radio-content">
+              <strong>Enhanced DSP</strong>
+              <small>Authentic core + filters, normalize &amp; fades</small>
+            </span>
+          </label>
+          <label for="mode-full" class="radio-card">
+            <input type="radio" id="mode-full" name="audio-mode" value="enhanced-full">
+            <span class="radio-content">
+              <strong>Enhanced Full</strong>
+              <small>Interpolation, 2&times; oversampling, shaped fricatives &amp; normalization</small>
+            </span>
+          </label>
+          <label for="mode-klatt" class="radio-card">
+            <input type="radio" id="mode-klatt" name="audio-mode" value="klatt" checked>
+            <span class="radio-content">
+              <strong>Klatt Formant</strong>
+              <small>44.1 kHz Rosenberg glottal pulse + F1–F5 biquad resonators &amp; dictionary</small>
+            </span>
+          </label>
+          <label for="mode-neural" class="radio-card">
+            <input type="radio" id="mode-neural" name="audio-mode" value="neural">
+            <span class="radio-content">
+              <strong>Neural TTS (ONNX)</strong>
+              <small>Local Kokoro-82M neural voice (~86 MB cached once in browser)</small>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <section id="neural-panel" class="neural-panel" hidden aria-label="Neural TTS settings">
+        <div class="neural-grid">
+          <div class="neural-field">
+            <label for="neural-voice">Voice</label>
+            <select id="neural-voice"></select>
+          </div>
+          <div class="neural-field">
+            <label for="neural-dtype">Model Precision</label>
+            <select id="neural-dtype">
+              <option value="q8" selected>q8 (~86 MB, Recommended)</option>
+              <option value="q4">q4 (~50 MB, Smaller)</option>
+              <option value="fp32">fp32 (WebGPU)</option>
+            </select>
+          </div>
+          <div class="neural-field">
+            <label for="neural-device">Compute Device</label>
+            <select id="neural-device">
+              <option value="auto" selected>Auto (WebGPU &rarr; WASM)</option>
+              <option value="wasm">WASM (CPU)</option>
+              <option value="webgpu">WebGPU</option>
+            </select>
+          </div>
+        </div>
+        <div class="neural-actions">
+          <button type="button" id="neural-load-btn" class="btn btn-secondary">Load Model</button>
+          <span id="neural-badge" class="badge">Not loaded</span>
+          <progress id="neural-progress" max="100" value="0" hidden>0%</progress>
+        </div>
+        <p class="hint">
+          ONNX weights download once from Hugging Face into your browser cache and run locally thereafter.
+          Speed slider adjusts speaking rate; Pitch, Mouth, Throat, Sing, and Phonetic apply to SAM modes.
+        </p>
+      </section>
+
+      <section id="sam-presets-section" class="presets-section" aria-label="Voice presets">
+        <span class="section-label">Voice Presets</span>
+        <div class="presets">
+          <button type="button" class="preset-btn" data-preset="sam">SAM</button>
+          <button type="button" class="preset-btn" data-preset="elf">Elf</button>
+          <button type="button" class="preset-btn" data-preset="robot">Little Robot</button>
+          <button type="button" class="preset-btn" data-preset="stuffy">Stuffy Guy</button>
+          <button type="button" class="preset-btn" data-preset="lady">Little Old Lady</button>
+          <button type="button" class="preset-btn" data-preset="et">Extra-Terrestrial</button>
+        </div>
+      </section>
+
+      <section class="sliders" aria-label="Voice parameters">
+        <div class="slider-row">
+          <label for="speed-slider">Speed</label>
+          <input type="range" id="speed-slider" min="0" max="255" value="72">
+          <output for="speed-slider" id="speed-val">72</output>
+        </div>
+        <div id="pitch-row" class="slider-row">
+          <label for="pitch-slider">Pitch</label>
+          <input type="range" id="pitch-slider" min="0" max="255" value="64">
+          <output for="pitch-slider" id="pitch-val">64</output>
+        </div>
+        <div id="mouth-row" class="slider-row">
+          <label for="mouth-slider">Mouth</label>
+          <input type="range" id="mouth-slider" min="0" max="255" value="128">
+          <output for="mouth-slider" id="mouth-val">128</output>
+        </div>
+        <div id="throat-row" class="slider-row">
+          <label for="throat-slider">Throat</label>
+          <input type="range" id="throat-slider" min="0" max="255" value="128">
+          <output for="throat-slider" id="throat-val">128</output>
+        </div>
+      </section>
+
+      <div class="btn-row">
+        <button type="submit" id="speak-btn" class="btn btn-primary">Speak</button>
+        <button type="button" id="stop-btn" class="btn btn-secondary" disabled>Stop</button>
+      </div>
+    </form>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <button type="button" id="fix-phonetic-btn" class="btn-link" hidden>
+      Switch to Text mode &amp; Speak
+    </button>
+
+    <section class="waveform-section" aria-label="Waveform preview">
+      <canvas id="waveform-canvas" width="600" height="96"></canvas>
+      <dl class="metrics" id="metrics">
+        <div><dt>Duration</dt><dd id="metric-duration">—</dd></div>
+        <div><dt>Sample Rate</dt><dd id="metric-rate">—</dd></div>
+        <div><dt>Mode</dt><dd id="metric-mode">—</dd></div>
+        <div><dt>Peak</dt><dd id="metric-peak">—</dd></div>
+        <div><dt>DC Offset</dt><dd id="metric-dc">—</dd></div>
+      </dl>
+    </section>
+
+    <div class="download-row">
+      <button type="button" id="dl-orig-btn" class="btn btn-secondary" disabled>
+        Download Original WAV (8-bit)
+      </button>
+      <button type="button" id="dl-enh-btn" class="btn btn-secondary" disabled>
+        Download Enhanced WAV (16-bit 44.1 kHz)
+      </button>
+    </div>
+
+    <details class="phoneme-panel" open>
+      <summary>Resolved Phonemes</summary>
+      <pre id="phoneme-output" class="phoneme-output">Run synthesis to inspect phonemes.</pre>
+    </details>
+
+    <details id="locus-panel" class="locus-panel" open>
+      <summary>Experiment #3: Consonant F1/F2 Locus Substitution (SAM vs. 한태동 유사모음)</summary>
+      <p class="locus-intro">
+        Substitute consonant F1/F2 formant targets with Han Tae-dong's pseudo-vowel coordinates
+        (<code>locusXMX</code> Table 3 / Figure 2) to test perceptual place-of-articulation contrast
+        in any SAM mode (<code>Original</code>, <code>Enhanced DSP</code>, <code>Enhanced Full</code>, <code>Klatt</code>).
+        Byte conversion: <code>round(Hz / 27.34)</code>.
+      </p>
+
+      <div class="locus-section">
+        <span class="section-label">Locus Preset</span>
+        <div class="presets" id="locus-presets">
+          <button type="button" class="preset-btn locus-preset-btn" data-locus="sam" aria-pressed="true">SAM Baseline (1982)</button>
+          <button type="button" class="preset-btn locus-preset-btn" data-locus="han-full" aria-pressed="false">Han Full (F1 + F2)</button>
+          <button type="button" class="preset-btn locus-preset-btn" data-locus="han-f2" aria-pressed="false">Han F2 Only (SAM F1)</button>
+          <button type="button" class="preset-btn locus-preset-btn" data-locus="han-f1" aria-pressed="false">Han F1 Only (SAM F2)</button>
+        </div>
+      </div>
+
+      <div class="locus-section">
+        <span class="section-label">CV / VC Contrast Stimuli</span>
+        <div class="presets" id="contrast-stimuli"></div>
+      </div>
+
+      <div class="locus-actions">
+        <button type="button" id="play-a-btn" class="btn btn-secondary">Play A: SAM Baseline</button>
+        <button type="button" id="play-b-btn" class="btn btn-secondary">Play B: Substituted</button>
+        <button type="button" id="play-ab-btn" class="btn btn-primary">Play A &rarr; B Contrast</button>
+        <button type="button" id="copy-locus-json-btn" class="btn btn-secondary">Copy JSON Config</button>
+      </div>
+
+      <div class="locus-plot-wrap">
+        <canvas id="locus-canvas" width="660" height="340" aria-label="4th-quadrant (+F2, -F1) consonant locus scatter plot"></canvas>
+        <p class="locus-legend">
+          <span class="legend-item"><span class="legend-dot han-dot"></span>한태동 그림 82 (7대 자음군 ↔ 기본모음; * 원저 未解明)</span>
+          <span class="legend-item"><span class="legend-dot sam-dot"></span>SAM RenderTabs.h 자음 로커스 (18개, &times; 27.34 Hz)</span>
+          <span class="legend-item"><span class="legend-line split-line"></span>SAM 문맥 분화 쌍 (/X↔/H, GX/KX↔K/G)</span>
+          <span class="legend-item"><span class="legend-line node-line"></span>-900 Hz Node</span>
+          <span class="legend-item"><span class="legend-line floor-line"></span>-164 Hz SAM 폐쇄선</span>
+        </p>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="locus-table-caption" class="table-wrapper">
+        <table class="locus-table">
+          <caption id="locus-table-caption">7-Group Consonant F1/F2 Substitution Table (한태동 그림 82 / 표 26 ↔ SAM RenderTabs.h)</caption>
+          <thead>
+            <tr>
+              <th>
+                <label class="use-all-label" for="locus-use-all">
+                  <input type="checkbox" id="locus-use-all" autocomplete="off" aria-label="Toggle all 7 consonant groups">
+                  <span>Use</span>
+                </label>
+              </th>
+              <th>자음군 (Group)</th>
+              <th>SAM 음소</th>
+              <th>유사모음</th>
+              <th>F1 (Hz)</th>
+              <th>F2 (Hz)</th>
+              <th>SAM Byte (f1, f2)</th>
+            </tr>
+          </thead>
+          <tbody id="locus-table-body"></tbody>
+        </table>
+      </div>
+    </details>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

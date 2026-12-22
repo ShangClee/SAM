@@ -1,0 +1,38 @@
+name: SAM Next CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  rust-and-ts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify generated lookup tables are up to date
+        run: |
+          python3 sam-next/tools/gen_tabs.py
+          git diff --exit-code sam-next/src/tabs sam-next/ts/src/tabs.ts
+
+      - name: Build Rust release
+        run: cargo build --release --manifest-path sam-next/Cargo.toml
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path sam-next/Cargo.toml
+
+      - name: Type-check & compile TypeScript
+        run: npx -y -p typescript@5 tsc -p sam-next/ts/tsconfig.json
+
+      - name: Run TypeScript tests
+        run: node --test sam-next/ts/test/*.test.mjs

@@ -1,0 +1,16 @@
+{
+  "name": "ko-sam",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Korean SAM (Software Automatic Mouth) pure-DSP speech synthesizer & interactive simulator based on Han Tae-dong's CV-V-VC inverted symmetry and 7-group pseudo-vowel theory",
+  "exports": {
+    ".": "./dist/index.js",
+    "./audio": "./dist/audio.js",
+    "./phonetics": "./dist/phonetics.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test test/*.test.mjs",
+    "cli": "node dist/cli.js"
+  }
+}
